@@ -2,6 +2,7 @@ import {
   BufferGeometry,
   Float32BufferAttribute,
   Material,
+  PerspectiveCamera,
   Points,
   PointsMaterial,
   AdditiveBlending,
@@ -17,6 +18,7 @@ const colorWhite = new Color("#ffffff");
 export function createOrbitalMesh(
   positions: Float32Array,
   densities: Float32Array,
+  n: number,
 ): Points {
   const count = densities.length;
 
@@ -48,7 +50,7 @@ export function createOrbitalMesh(
   geometry.setAttribute("color", new Float32BufferAttribute(colorData, 3));
 
   const material = new PointsMaterial({
-    size: 0.08,
+    size: 0.06 + 0.04 * n,
     sizeAttenuation: true,
     vertexColors: true,
     transparent: true,
@@ -62,6 +64,7 @@ export function createOrbitalMesh(
 
 export function updateOrbital(
   scene: Scene,
+  camera: PerspectiveCamera,
   n: number,
   l: number,
   m: number,
@@ -75,6 +78,9 @@ export function updateOrbital(
   }
 
   const { positions, densities } = generateOrbitalPoints(n, l, m);
-  const mesh = createOrbitalMesh(positions, densities);
+  const mesh = createOrbitalMesh(positions, densities, n);
   scene.add(mesh);
+
+  camera.position.z = 2 * n * n + 10;
+  camera.updateProjectionMatrix();
 }

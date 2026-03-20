@@ -9,13 +9,13 @@ const controlsEl = document.getElementById("controls")!;
 const orbitalNameEl = document.getElementById("orbital-name")!;
 const loadingEl = document.getElementById("loading")!;
 
-const { scene } = initScene(canvas);
+const { scene, camera } = initScene(canvas);
 
 initControls(controlsEl, ({ n, l, m }) => {
   orbitalNameEl.textContent = getOrbitalName(n, l, m);
   loadingEl.classList.remove("hidden");
   setTimeout(() => {
-    updateOrbital(scene, n, l, m);
+    updateOrbital(scene, camera, n, l, m);
     loadingEl.classList.add("hidden");
   }, 0);
 });

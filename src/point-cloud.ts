@@ -91,7 +91,7 @@ function estimateMaxDensity(
  * @param n - Principal quantum number (n >= 1)
  * @param l - Azimuthal quantum number (0 <= l < n)
  * @param m - Magnetic quantum number (-l <= m <= l)
- * @param count - Number of accepted points to generate (default: 50,000)
+ * @param count - Number of accepted points to generate (default: 80,000 for n≥3, 50,000 otherwise)
  * @returns positions: Float32Array of length 3*count ([x,y,z, x,y,z, ...])
  *          densities: Float32Array of length count
  */
@@ -99,17 +99,18 @@ export function generateOrbitalPoints(
   n: number,
   l: number,
   m: number,
-  count: number = DEFAULT_COUNT,
+  count?: number,
 ): { positions: Float32Array; densities: Float32Array } {
+  const effectiveCount = count ?? (n >= 3 ? 80_000 : DEFAULT_COUNT);
   const rMax = 2 * n * n * (n + 5);
   const maxDensity = estimateMaxDensity(n, l, m, rMax);
 
-  const positions = new Float32Array(3 * count);
-  const densities = new Float32Array(count);
+  const positions = new Float32Array(3 * effectiveCount);
+  const densities = new Float32Array(effectiveCount);
 
   let accepted = 0;
 
-  while (accepted < count) {
+  while (accepted < effectiveCount) {
     // Uniform sample in [-rMax, rMax]³
     const x = (Math.random() * 2 - 1) * rMax;
     const y = (Math.random() * 2 - 1) * rMax;
