@@ -1,6 +1,7 @@
 import {
   BufferGeometry,
   Float32BufferAttribute,
+  Material,
   Points,
   PointsMaterial,
   AdditiveBlending,
@@ -67,6 +68,9 @@ export function updateOrbital(
 ): void {
   const existing = scene.children.find((obj) => obj.type === "Points");
   if (existing !== undefined) {
+    const points = existing as Points;
+    points.geometry.dispose();
+    (points.material as Material).dispose();
     scene.remove(existing);
   }
 
