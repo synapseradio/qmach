@@ -93,3 +93,46 @@ body {
   width: 2ch;
   min-width: 2ch;
 }
+
+#title {
+  position: absolute;
+  top: 1.25rem;
+  left: 1.5rem;
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.18em;
+  color: #888;
+  pointer-events: none;
+  user-select: none;
+}
+
+#orbital-name {
+  position: absolute;
+  bottom: calc(2rem + 6rem);
+  left: 50%;
+  transform: translateX(-50%);
+  font-family: "Courier New", Courier, monospace;
+  font-size: 1.25rem;
+  color: #00ccff;
+  pointer-events: none;
+  user-select: none;
+  white-space: nowrap;
+}
+
+#loading {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(10, 10, 15, 0.6);
+  font-size: 0.85rem;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: #888;
+  pointer-events: none;
+}
+
+.hidden {
+  display: none;
+}
