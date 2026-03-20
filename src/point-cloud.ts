@@ -5,7 +5,7 @@
 
 import { computeProbabilityDensity } from "./wavefunction";
 
-const DEFAULT_COUNT = 50_000;
+const DEFAULT_COUNT = 20_000;
 
 /**
  * Estimates the maximum probability density for orbital (n, l, m) by
@@ -48,7 +48,7 @@ function estimateMaxDensity(
     [Math.PI, 0],
   ];
 
-  const radialSteps = 200;
+  const radialSteps = 100;
   for (const [theta, phi] of axisDirections) {
     for (let i = 0; i <= radialSteps; i++) {
       const r = (i / radialSteps) * rMax;
@@ -57,25 +57,18 @@ function estimateMaxDensity(
     }
   }
 
-  // Also sample a coarse 3D grid to catch off-axis peaks (p, d orbitals).
-  const gridSteps = 10; // 10^3 = 1000 points
-  for (let ix = -gridSteps; ix <= gridSteps; ix++) {
-    for (let iy = -gridSteps; iy <= gridSteps; iy++) {
-      for (let iz = -gridSteps; iz <= gridSteps; iz++) {
-        const x = (ix / gridSteps) * rMax;
-        const y = (iy / gridSteps) * rMax;
-        const z = (iz / gridSteps) * rMax;
-        const r = Math.sqrt(x * x + y * y + z * z);
-        if (r === 0) {
-          const d = computeProbabilityDensity(n, l, m, 0, 0, 0);
-          if (d > maxDensity) maxDensity = d;
-          continue;
-        }
-        const theta = Math.acos(z / r);
-        const phi = Math.atan2(y, x);
-        const d = computeProbabilityDensity(n, l, m, r, theta, phi);
-        if (d > maxDensity) maxDensity = d;
-      }
+  // Sample at 45-degree diagonals to catch off-axis peaks (d_xy, d_x²-y²).
+  const diagonals: Array<[number, number]> = [
+    [Math.PI / 2, Math.PI / 4],
+    [Math.PI / 2, (3 * Math.PI) / 4],
+    [Math.PI / 4, 0],
+    [Math.PI / 4, Math.PI / 2],
+  ];
+  for (const [theta, phi] of diagonals) {
+    for (let i = 0; i <= radialSteps; i++) {
+      const r = (i / radialSteps) * rMax;
+      const d = computeProbabilityDensity(n, l, m, r, theta, phi);
+      if (d > maxDensity) maxDensity = d;
     }
   }
 
@@ -101,8 +94,8 @@ export function generateOrbitalPoints(
   m: number,
   count?: number,
 ): { positions: Float32Array; densities: Float32Array } {
-  const effectiveCount = count ?? (n >= 3 ? 80_000 : DEFAULT_COUNT);
-  const rMax = 2 * n * n * (n + 5);
+  const effectiveCount = count ?? DEFAULT_COUNT;
+  const rMax = n * n * 3 + 5;
   const maxDensity = estimateMaxDensity(n, l, m, rMax);
 
   const positions = new Float32Array(3 * effectiveCount);
@@ -111,27 +104,21 @@ export function generateOrbitalPoints(
   let accepted = 0;
 
   while (accepted < effectiveCount) {
-    // Uniform sample in [-rMax, rMax]³
-    const x = (Math.random() * 2 - 1) * rMax;
-    const y = (Math.random() * 2 - 1) * rMax;
-    const z = (Math.random() * 2 - 1) * rMax;
-
-    const r = Math.sqrt(x * x + y * y + z * z);
-
-    let theta: number;
-    let phi: number;
-    if (r === 0) {
-      theta = 0;
-      phi = 0;
-    } else {
-      theta = Math.acos(z / r);
-      phi = Math.atan2(y, x);
-    }
+    // Sample in spherical coordinates for much better acceptance rate.
+    // r³ distribution gives uniform volume sampling in a sphere.
+    const r = rMax * Math.cbrt(Math.random());
+    const theta = Math.acos(1 - 2 * Math.random());
+    const phi = 2 * Math.PI * Math.random();
 
     const density = computeProbabilityDensity(n, l, m, r, theta, phi);
     const acceptProb = density / maxDensity;
 
     if (Math.random() < acceptProb) {
+      const sinTheta = Math.sin(theta);
+      const x = r * sinTheta * Math.cos(phi);
+      const y = r * sinTheta * Math.sin(phi);
+      const z = r * Math.cos(theta);
+
       const base = accepted * 3;
       positions[base] = x;
       positions[base + 1] = y;

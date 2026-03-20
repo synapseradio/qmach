@@ -50,7 +50,7 @@ export function createOrbitalMesh(
   geometry.setAttribute("color", new Float32BufferAttribute(colorData, 3));
 
   const material = new PointsMaterial({
-    size: 0.06 + 0.04 * n,
+    size: 0.12 + 0.06 * n,
     sizeAttenuation: true,
     vertexColors: true,
     transparent: true,
