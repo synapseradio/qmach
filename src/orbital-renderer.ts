@@ -62,6 +62,8 @@ export function createOrbitalMesh(
   return new Points(geometry, material);
 }
 
+let activeAnimation: number | null = null;
+
 export function updateOrbital(
   scene: Scene,
   camera: PerspectiveCamera,
@@ -69,6 +71,13 @@ export function updateOrbital(
   l: number,
   m: number,
 ): void {
+  // Cancel any in-progress animation
+  if (activeAnimation !== null) {
+    cancelAnimationFrame(activeAnimation);
+    activeAnimation = null;
+  }
+
+  // Remove old mesh immediately (dispose GPU resources)
   const existing = scene.children.find((obj) => obj.type === "Points");
   if (existing !== undefined) {
     const points = existing as Points;
@@ -77,10 +86,35 @@ export function updateOrbital(
     scene.remove(existing);
   }
 
+  // Generate new points (heavy computation)
   const { positions, densities } = generateOrbitalPoints(n, l, m);
   const mesh = createOrbitalMesh(positions, densities, n);
+
+  // Start at opacity 0 for fade-in
+  const material = mesh.material as PointsMaterial;
+  material.opacity = 0;
   scene.add(mesh);
 
+  // Update camera
   camera.position.z = 2 * n * n + 10;
   camera.updateProjectionMatrix();
+
+  // Fade in over ~300ms
+  const targetOpacity = 0.6;
+  const duration = 300;
+  const startTime = performance.now();
+
+  function animateFadeIn() {
+    const elapsed = performance.now() - startTime;
+    const progress = Math.min(elapsed / duration, 1);
+    material.opacity = targetOpacity * progress;
+
+    if (progress < 1) {
+      activeAnimation = requestAnimationFrame(animateFadeIn);
+    } else {
+      activeAnimation = null;
+    }
+  }
+
+  activeAnimation = requestAnimationFrame(animateFadeIn);
 }

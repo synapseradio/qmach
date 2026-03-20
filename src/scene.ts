@@ -31,6 +31,8 @@ export function initScene(canvas: HTMLCanvasElement): SceneContext {
 
   const controls = new OrbitControls(camera, canvas);
   controls.enableDamping = true;
+  controls.autoRotate = true;
+  controls.autoRotateSpeed = 0.5;
 
   window.addEventListener("resize", () => {
     const width = canvas.clientWidth;
