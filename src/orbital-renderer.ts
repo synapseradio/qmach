@@ -211,15 +211,11 @@ function generateWithWorker(
   );
   activeWorker = worker;
 
-  worker.onerror = (e) => {
-    console.error("[orbital] Worker error:", e.message, e);
+  worker.onerror = () => {
     onDone();
   };
 
-  console.log("[orbital] Worker created, posting request", { n, l, m });
-
   worker.onmessage = (e: MessageEvent<WorkerBatchMessage>) => {
-    console.log("[orbital] Worker message received", { batchCount: e.data.batchCount, done: e.data.done });
     const { positions, densities, batchCount, done } = e.data;
 
     fullPositions.set(positions.subarray(0, batchCount * 3), currentCount * 3);
