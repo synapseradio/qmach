@@ -27,7 +27,7 @@ export function initControls(
     mValueEl.valueEl.textContent = String(m);
 
     setDisabled(nValueEl.decBtn, n <= 1);
-    setDisabled(nValueEl.incBtn, n >= 4);
+    setDisabled(nValueEl.incBtn, n >= 7);
     setDisabled(lValueEl.decBtn, l <= 0);
     setDisabled(lValueEl.incBtn, l >= n - 1);
     setDisabled(mValueEl.decBtn, m <= -l);
@@ -43,14 +43,14 @@ export function initControls(
   }
 
   nValueEl.decBtn.addEventListener("click", () => {
-    n = clamp(n - 1, 1, 4);
+    n = clamp(n - 1, 1, 7);
     applyConstraints();
     updateDisplay();
     emit();
   });
 
   nValueEl.incBtn.addEventListener("click", () => {
-    n = clamp(n + 1, 1, 4);
+    n = clamp(n + 1, 1, 7);
     applyConstraints();
     updateDisplay();
     emit();

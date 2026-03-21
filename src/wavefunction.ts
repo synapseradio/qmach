@@ -187,3 +187,186 @@ export function computeProbabilityDensity(
   const psi = wavefunction(n, l, m, r, theta, phi);
   return psi * psi;
 }
+
+// --- Precomputed evaluator ---
+
+export interface OrbitalEvaluator {
+  density(r: number, theta: number, phi: number): number;
+  radialSq(r: number): number;
+  angularSq(theta: number, phi: number): number;
+}
+
+export interface RadialCDF {
+  rValues: Float64Array;
+  cdf: Float64Array;
+}
+
+/**
+ * Tabulate the radial probability distribution P(r) = r² * |R_nl(r)|²
+ * and build its cumulative distribution function for inverse-CDF sampling.
+ */
+export function tabulateRadialCDF(
+  evaluator: OrbitalEvaluator,
+  rMax: number,
+  steps = 1000,
+): RadialCDF {
+  const rValues = new Float64Array(steps + 1);
+  const pdf = new Float64Array(steps + 1);
+
+  for (let i = 0; i <= steps; i++) {
+    const r = (i / steps) * rMax;
+    rValues[i] = r;
+    pdf[i] = r * r * evaluator.radialSq(r);
+  }
+
+  // Trapezoidal integration for CDF
+  const cdf = new Float64Array(steps + 1);
+  cdf[0] = 0;
+  for (let i = 1; i <= steps; i++) {
+    const dr = rValues[i]! - rValues[i - 1]!;
+    cdf[i] = cdf[i - 1]! + 0.5 * (pdf[i - 1]! + pdf[i]!) * dr;
+  }
+
+  // Normalize to [0, 1]
+  const total = cdf[steps]!;
+  if (total > 0) {
+    for (let i = 0; i <= steps; i++) {
+      cdf[i] = cdf[i]! / total;
+    }
+  }
+
+  return { rValues, cdf };
+}
+
+/**
+ * Sample a radius from the tabulated radial CDF via inverse-CDF + binary search.
+ */
+export function sampleRadiusCDF(radialCdf: RadialCDF): number {
+  const u = Math.random();
+  const { rValues, cdf } = radialCdf;
+  const len = cdf.length;
+
+  // Binary search for the interval where cdf[lo] <= u < cdf[hi]
+  let lo = 0;
+  let hi = len - 1;
+  while (hi - lo > 1) {
+    const mid = (lo + hi) >> 1;
+    if (cdf[mid]! <= u) {
+      lo = mid;
+    } else {
+      hi = mid;
+    }
+  }
+
+  // Linear interpolation within the interval
+  const cdfLo = cdf[lo]!;
+  const cdfHi = cdf[hi]!;
+  const frac = cdfHi > cdfLo ? (u - cdfLo) / (cdfHi - cdfLo) : 0;
+  return rValues[lo]! + frac * (rValues[hi]! - rValues[lo]!);
+}
+
+/**
+ * Estimate the maximum of |Y_lm(theta, phi)|² over the sphere by scanning
+ * a coarse grid. Returns max * 1.2 safety factor.
+ */
+export function estimateMaxAngularSq(evaluator: OrbitalEvaluator): number {
+  let maxVal = 0;
+  const thetaSteps = 90;
+  const phiSteps = 90;
+  for (let it = 0; it <= thetaSteps; it++) {
+    const theta = (it / thetaSteps) * Math.PI;
+    for (let ip = 0; ip <= phiSteps; ip++) {
+      const phi = (ip / phiSteps) * 2 * Math.PI;
+      const val = evaluator.angularSq(theta, phi);
+      if (val > maxVal) maxVal = val;
+    }
+  }
+  return maxVal * 1.2;
+}
+
+/**
+ * Precompute all (n,l,m)-dependent constants so per-point evaluation avoids
+ * factorial, binomial, sqrt, and normalization recomputation.
+ *
+ * The returned evaluator's hot path uses:
+ *  exp(-rho/2) * rho^l * hornerLaguerre(rho) * legendreRecurrence(cosTheta) * cos/sin(m*phi)
+ */
+export function precomputeConstants(
+  n: number,
+  l: number,
+  m: number,
+): OrbitalEvaluator {
+  const absM = Math.abs(m);
+  const twoOverN = 2 / n;
+
+  // Radial normalization: sqrt( (2/n)^3 * (n-l-1)! / (2n * (n+l)!) )
+  const radialNorm = Math.sqrt(
+    Math.pow(twoOverN, 3) *
+      (factorial(n - l - 1) / (2 * n * factorial(n + l))),
+  );
+
+  // Spherical harmonic normalization: sqrt( (2l+1)/(4π) * (l-|m|)!/(l+|m|)! )
+  const ylmNorm = Math.sqrt(
+    ((2 * l + 1) / (4 * Math.PI)) *
+      (factorial(l - absM) / factorial(l + absM)),
+  );
+
+  // sqrt(2) multiplier for m ≠ 0
+  const angularPrefix = m !== 0 ? Math.SQRT2 * ylmNorm : ylmNorm;
+
+  // Laguerre polynomial coefficients for L_{n-l-1}^{2l+1}(rho).
+  // L_p^k(x) = sum_{j=0}^{p} (-1)^j * C(p+k, p-j) * x^j / j!
+  // Store coefficients c_j so L(x) = c_0 + c_1*x + c_2*x^2 + ...
+  const p = n - l - 1;
+  const k = 2 * l + 1;
+  const laguerreCoeffs = new Float64Array(p + 1);
+  for (let j = 0; j <= p; j++) {
+    const sign = j % 2 === 0 ? 1 : -1;
+    laguerreCoeffs[j] = sign * binomial(p + k, p - j) / factorial(j);
+  }
+
+  // Evaluate Laguerre via Horner's method: c_p*x^p + ... + c_0
+  // Horner: result = c_p; result = result*x + c_{p-1}; ...
+  function hornerLaguerre(x: number): number {
+    let result = laguerreCoeffs[p]!;
+    for (let j = p - 1; j >= 0; j--) {
+      result = result * x + laguerreCoeffs[j]!;
+    }
+    return result;
+  }
+
+  // Associated Legendre via recurrence (same algorithm, no factorial calls).
+  // This is already efficient — the main win is avoiding re-normalizing.
+  function legendrePlm(cosTheta: number): number {
+    return associatedLegendre(l, absM, cosTheta);
+  }
+
+  function radialSq(r: number): number {
+    const rho = twoOverN * r;
+    const expPart = Math.exp(-rho / 2);
+    const rhoPowL = l === 0 ? 1 : l === 1 ? rho : Math.pow(rho, l);
+    const laguerre = hornerLaguerre(rho);
+    const radial = radialNorm * expPart * rhoPowL * laguerre;
+    return radial * radial;
+  }
+
+  function angularSq(theta: number, phi: number): number {
+    const plm = legendrePlm(Math.cos(theta));
+    let angular: number;
+    if (m > 0) {
+      angular = Math.cos(m * phi);
+    } else if (m < 0) {
+      angular = Math.sin(absM * phi);
+    } else {
+      angular = 1;
+    }
+    const ang = angularPrefix * plm * angular;
+    return ang * ang;
+  }
+
+  function density(r: number, theta: number, phi: number): number {
+    return radialSq(r) * angularSq(theta, phi);
+  }
+
+  return { density, radialSq, angularSq };
+}

@@ -14,8 +14,7 @@ const { scene, camera } = initScene(canvas);
 initControls(controlsEl, ({ n, l, m }) => {
   orbitalNameEl.textContent = getOrbitalName(n, l, m);
   loadingEl.classList.remove("hidden");
-  setTimeout(() => {
-    updateOrbital(scene, camera, n, l, m);
+  updateOrbital(scene, camera, n, l, m, () => {
     loadingEl.classList.add("hidden");
-  }, 0);
+  });
 });

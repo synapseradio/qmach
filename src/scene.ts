@@ -3,6 +3,8 @@ import {
   PerspectiveCamera,
   WebGLRenderer,
   Color,
+  ACESFilmicToneMapping,
+  SRGBColorSpace,
 } from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 
@@ -27,7 +29,9 @@ export function initScene(canvas: HTMLCanvasElement): SceneContext {
 
   const renderer = new WebGLRenderer({ canvas, antialias: true });
   renderer.setSize(canvas.clientWidth, canvas.clientHeight);
-  renderer.setPixelRatio(window.devicePixelRatio);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.toneMapping = ACESFilmicToneMapping;
+  renderer.outputColorSpace = SRGBColorSpace;
 
   const controls = new OrbitControls(camera, canvas);
   controls.enableDamping = true;

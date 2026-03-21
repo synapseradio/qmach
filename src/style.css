@@ -133,6 +133,6 @@ body {
   pointer-events: none;
 }
 
-.hidden {
+#loading.hidden {
   display: none;
 }

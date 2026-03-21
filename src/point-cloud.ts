@@ -3,7 +3,10 @@
  * orbitals using rejection sampling.
  */
 
-import { computeProbabilityDensity } from "./wavefunction";
+import {
+  computeProbabilityDensity,
+  precomputeConstants,
+} from "./wavefunction";
 
 const DEFAULT_COUNT = 20_000;
 
@@ -98,6 +101,9 @@ export function generateOrbitalPoints(
   const rMax = n * n * 3 + 5;
   const maxDensity = estimateMaxDensity(n, l, m, rMax);
 
+  // Precompute all (n,l,m)-dependent constants for the hot loop
+  const evaluator = precomputeConstants(n, l, m);
+
   const positions = new Float32Array(3 * effectiveCount);
   const densities = new Float32Array(effectiveCount);
 
@@ -110,7 +116,7 @@ export function generateOrbitalPoints(
     const theta = Math.acos(1 - 2 * Math.random());
     const phi = 2 * Math.PI * Math.random();
 
-    const density = computeProbabilityDensity(n, l, m, r, theta, phi);
+    const density = evaluator.density(r, theta, phi);
     const acceptProb = density / maxDensity;
 
     if (Math.random() < acceptProb) {
